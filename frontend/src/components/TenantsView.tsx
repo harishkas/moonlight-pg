@@ -296,10 +296,10 @@ export default function TenantsView({
                             </button>
                           )
                         )}
-                        {(isMaster || (!alloc && onEditTenant)) && (
+                        {isMaster && (
                           <button
                             className="btn-icon-action text-danger"
-                            title={isMaster ? "Force Delete Tenant (Master Control)" : "Delete Tenant"}
+                            title="Force Delete Tenant (Master Control)"
                             onClick={() => setDeleteConfirm(t)}
                           >
                             <Trash2 size={15} />

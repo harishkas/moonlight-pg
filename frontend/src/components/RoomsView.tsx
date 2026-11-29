@@ -504,8 +504,8 @@ export default function RoomsView({
                       room={room}
                       onSelectRoom={onSelectRoom}
                       onEditRoom={onEditRoom}
-                      onDeleteRoom={!isClient ? () => setRoomToDelete(room) : undefined}
-                      canDelete={isMaster || (!isClient && room.occupied_count === 0)}
+                      onDeleteRoom={isMaster ? () => setRoomToDelete(room) : undefined}
+                      canDelete={isMaster}
                       onAllocateBedInRoom={onAllocateBedInRoom}
                       onVacate={onVacate}
                     />
@@ -524,8 +524,8 @@ export default function RoomsView({
               room={room}
               onSelectRoom={onSelectRoom}
               onEditRoom={onEditRoom}
-              onDeleteRoom={!isClient ? () => setRoomToDelete(room) : undefined}
-              canDelete={isMaster || (!isClient && room.occupied_count === 0)}
+              onDeleteRoom={isMaster ? () => setRoomToDelete(room) : undefined}
+              canDelete={isMaster}
               onAllocateBedInRoom={onAllocateBedInRoom}
               onVacate={onVacate}
             />

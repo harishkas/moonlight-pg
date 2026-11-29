@@ -85,6 +85,28 @@ async def role_access_middleware(request: Request, call_next):
                 if user_id:
                     with SessionLocal() as db:
                         user = db.get(User, user_id)
+                        # Master-only endpoints: Room, Bed, Tenant, and Bed Allocation management
+                        is_master_only_resource = any(path.startswith(prefix) for prefix in [
+                            "/api/rooms", "/api/beds", "/api/tenants", "/api/allocations"
+                        ])
+                        if is_master_only_resource and request.method in ["POST", "PUT", "PATCH", "DELETE"]:
+                            if not user or user.role.lower() != "master":
+                                log_audit(
+                                    db,
+                                    username=user.username if user else "anonymous",
+                                    action="DENIED",
+                                    entity_type="RBAC",
+                                    outcome="Blocked",
+                                    details=f"User '{user.username if user else 'anonymous'}' (role={user.role if user else 'none'}) denied Master-only action {request.method} on {path}",
+                                    user_id=user.id if user else None
+                                )
+                                return JSONResponse(
+                                    status_code=403,
+                                    content={
+                                        "detail": "Access Denied: Only Master Control has authority to add, edit, or delete rooms, beds, tenants, or allocations."
+                                    }
+                                )
+
                         if user and user.role.lower() == "client":
                             log_audit(
                                 db,

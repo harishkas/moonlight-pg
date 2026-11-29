@@ -663,12 +663,12 @@ export default function App() {
                   setEditingTenant(t)
                   setTenantModalOpen(true)
                 } : undefined}
-                onAllocateTenant={!isClient ? t => {
+                onAllocateTenant={isMaster ? t => {
                   setAllocateTenant(t)
                   setAllocateRoomId(null)
                   setAllocateModalOpen(true)
                 } : undefined}
-                onVacateTenant={!isClient ? (allocationId, tenantName, bedNumber, roomNumber) => {
+                onVacateTenant={isMaster ? (allocationId, tenantName, bedNumber, roomNumber) => {
                   setVacateModalData({ allocationId, tenantName, bedNumber, roomNumber })
                 } : undefined}
                 onRecordPayment={!isClient ? tId => {
@@ -680,21 +680,21 @@ export default function App() {
             ) : (
               <TenantsView
                 isMaster={isMaster}
-                onAddTenant={!isClient ? () => {
+                onAddTenant={isMaster ? () => {
                   setEditingTenant(null)
                   setTenantModalOpen(true)
                 } : undefined}
                 onViewTenant={id => setDetailTenantId(id)}
-                onEditTenant={!isClient ? t => {
+                onEditTenant={isMaster ? t => {
                   setEditingTenant(t)
                   setTenantModalOpen(true)
                 } : undefined}
-                onAllocateTenant={!isClient ? t => {
+                onAllocateTenant={isMaster ? t => {
                   setAllocateTenant(t)
                   setAllocateRoomId(null)
                   setAllocateModalOpen(true)
                 } : undefined}
-                onVacateTenant={!isClient ? (allocationId, tenantName, bedNumber, roomNumber) => {
+                onVacateTenant={isMaster ? (allocationId, tenantName, bedNumber, roomNumber) => {
                   setVacateModalData({ allocationId, tenantName, bedNumber, roomNumber })
                 } : undefined}
               />
@@ -705,21 +705,21 @@ export default function App() {
             <RoomsView
               isMaster={isMaster}
               isClient={isClient}
-              onAddRoom={!isClient ? () => {
+              onAddRoom={isMaster ? () => {
                 setEditingRoom(null)
                 setRoomModalOpen(true)
               } : undefined}
-              onEditRoom={!isClient ? r => {
+              onEditRoom={isMaster ? r => {
                 setEditingRoom(r)
                 setRoomModalOpen(true)
               } : undefined}
               onSelectRoom={openRoomDetails}
-              onAllocateBedInRoom={!isClient ? roomId => {
+              onAllocateBedInRoom={isMaster ? roomId => {
                 setAllocateTenant(null)
                 setAllocateRoomId(roomId)
                 setAllocateModalOpen(true)
               } : undefined}
-              onVacate={!isClient ? (allocationId, tenantName, bedNumber, roomNumber) => {
+              onVacate={isMaster ? (allocationId, tenantName, bedNumber, roomNumber) => {
                 setVacateModalData({ allocationId, tenantName, bedNumber, roomNumber })
               } : undefined}
             />
