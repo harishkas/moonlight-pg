@@ -643,3 +643,25 @@ class DataImportLog(Base):
     status: Mapped[str] = mapped_column(String(30), default="Previewed", index=True) # Previewed, Confirmed, Failed
     imported_by: Mapped[str] = mapped_column(String(80), default="Administrator")
     created_at: Mapped[object] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+
+class ClientQuery(Base):
+    __tablename__ = "client_queries"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    query_code: Mapped[str] = mapped_column(String(40), unique=True, index=True)
+    user_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    client_username: Mapped[str] = mapped_column(String(80), index=True)
+    tenant_name: Mapped[str] = mapped_column(String(120), default="Client", index=True)
+    room_number: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    contact_phone: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    category: Mapped[str] = mapped_column(String(60), index=True) # Maintenance, Food, Wi-Fi, Electricity/AC, Billing, Cleaning, Other
+    subject: Mapped[str] = mapped_column(String(200), index=True)
+    description: Mapped[str] = mapped_column(Text)
+    priority: Mapped[str] = mapped_column(String(20), default="Medium", index=True) # Low, Medium, High, Urgent
+    status: Mapped[str] = mapped_column(String(30), default="Open", index=True) # Open, In Progress, Solved, Closed
+    resolution_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    solved_by: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    solved_at: Mapped[object | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[object] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
+    updated_at: Mapped[object] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+

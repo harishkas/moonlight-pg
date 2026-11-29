@@ -21,7 +21,8 @@ from .models import (
     ServiceCatalog, TenantServiceSubscription,
     ServiceCharge, ServiceAuditLog,
     Notification, PgTask,
-    ReminderHistory, AuditLog, DataImportLog, ReportHistory, JobExecutionLog
+    ReminderHistory, AuditLog, DataImportLog, ReportHistory, JobExecutionLog,
+    ClientQuery
 )
 from .schemas import (
     TenantCreate, TenantUpdate, TenantOut, TenantDetailOut, AllocationBrief,
@@ -48,7 +49,8 @@ from .schemas import (
     ServiceCatalogCreate, ServiceCatalogUpdate, ServiceCatalogOut,
     TenantServiceSubCreate, TenantServiceSubOut,
     GenerateServiceBillingRequest, ServiceChargeOut, ServicePaymentRequest,
-    ServicesDashboardOut
+    ServicesDashboardOut,
+    ClientQueryCreate, ClientQuerySolveRequest, ClientQueryOut
 )
 from .security import verify_password, make_session, read_session, hash_password
 from .init_users import init_system_users
@@ -109,21 +111,25 @@ async def role_access_middleware(request: Request, call_next):
                                 )
 
                         if user and user.role.lower() == "client":
-                            log_audit(
-                                db,
-                                username=user.username,
-                                action="DENIED",
-                                entity_type="RBAC",
-                                outcome="Blocked",
-                                details=f"Client '{user.username}' attempted write action {request.method} on {path}",
-                                user_id=user.id
-                            )
-                            return JSONResponse(
-                                status_code=403,
-                                content={
-                                    "detail": "Access Denied: Client accounts have View-Only authority. You do not have permission to add, edit, delete, or perform modifications."
-                                }
-                            )
+                            # Allow clients to submit helpdesk queries/complaints
+                            if path.startswith("/api/queries") and request.method == "POST":
+                                pass
+                            else:
+                                log_audit(
+                                    db,
+                                    username=user.username,
+                                    action="DENIED",
+                                    entity_type="RBAC",
+                                    outcome="Blocked",
+                                    details=f"Client '{user.username}' attempted write action {request.method} on {path}",
+                                    user_id=user.id
+                                )
+                                return JSONResponse(
+                                    status_code=403,
+                                    content={
+                                        "detail": "Access Denied: Client accounts have View-Only authority. You do not have permission to add, edit, delete, or perform modifications."
+                                    }
+                                )
                         if user and user.role.lower() == "subadmin" and request.method == "DELETE":
                             log_audit(
                                 db,
@@ -165,7 +171,8 @@ def startup():
                     FoodSubscription, MealRecord, WifiSubscription, ParkingAllocation,
                     AcSubscription, ElectricityReading, TenantServiceSubscription,
                     ServiceCharge, ServiceAuditLog, Notification, ReminderHistory,
-                    PgTask, AuditLog, DataImportLog, ReportHistory, JobExecutionLog
+                    PgTask, AuditLog, DataImportLog, ReportHistory, JobExecutionLog,
+                    ClientQuery
                 ]:
                     db.query(model).delete()
                 db.commit()
@@ -208,7 +215,8 @@ def reset_inventory_to_zero(request: Request, db: Session = Depends(get_db)):
         FoodSubscription, MealRecord, WifiSubscription, ParkingAllocation,
         AcSubscription, ElectricityReading, TenantServiceSubscription,
         ServiceCharge, ServiceAuditLog, Notification, ReminderHistory,
-        PgTask, AuditLog, DataImportLog, ReportHistory, JobExecutionLog
+        PgTask, AuditLog, DataImportLog, ReportHistory, JobExecutionLog,
+        ClientQuery
     ]:
         db.query(model).delete()
     db.commit()
@@ -5063,6 +5071,212 @@ def download_tenant_service_statement_pdf(
         filename=pdf_filename,
         media_type="application/pdf"
     )
+
+# =========================================================================
+# CLIENT QUERIES & HELPDESK TICKETING
+# =========================================================================
+
+@app.post("/api/queries", response_model=ClientQueryOut)
+def create_client_query(
+    data: ClientQueryCreate,
+    current_user: User = Depends(authenticated_user),
+    db: Session = Depends(get_db)
+):
+    tenant_name = data.tenant_name or current_user.username
+    room_number = data.room_number
+
+    if not room_number:
+        t = db.scalar(select(Tenant).where(
+            or_(
+                func.lower(Tenant.full_name) == func.lower(current_user.username),
+                Tenant.mobile == current_user.username
+            )
+        ))
+        if t:
+            tenant_name = t.full_name
+            alloc = db.scalar(select(BedAllocation).where(BedAllocation.tenant_id == t.id, BedAllocation.is_active == True))
+            if alloc and alloc.room:
+                room_number = alloc.room.room_number
+
+    date_str = datetime.now().strftime("%Y%m%d")
+    unique_suffix = uuid.uuid4().hex[:4].upper()
+    query_code = f"TKT-{date_str}-{unique_suffix}"
+
+    query = ClientQuery(
+        query_code=query_code,
+        user_id=current_user.id,
+        client_username=current_user.username,
+        tenant_name=tenant_name,
+        room_number=room_number,
+        contact_phone=data.contact_phone,
+        category=data.category or "Maintenance",
+        subject=data.subject.strip(),
+        description=data.description.strip(),
+        priority=data.priority or "Medium",
+        status="Open"
+    )
+    db.add(query)
+    db.flush()
+
+    # 1. Automated high-visibility in-app Notification for Admin/Master
+    notif_code = f"NOTIF-QRY-{date_str}-{unique_suffix}"
+    notif = Notification(
+        notification_code=notif_code,
+        title=f"🚨 New Query [{query.query_code}]: {query.subject}",
+        description=f"Client '{current_user.username}' ({tenant_name}, Room {room_number or 'N/A'}) raised a {query.priority} priority {query.category} query: {query.description}",
+        category="Complaint",
+        priority=query.priority if query.priority in ["Low", "Medium", "High", "Urgent"] else "High",
+        related_type="query",
+        related_id=query.id,
+        is_read=False,
+        delivery_status="Delivered"
+    )
+    db.add(notif)
+
+    # 2. Automated Task for tracking resolution in Task Management
+    task_code = f"TSK-QRY-{date_str}-{unique_suffix}"
+    task = PgTask(
+        task_code=task_code,
+        title=f"Resolve Query {query.query_code}: {query.subject}",
+        description=f"Category: {query.category} | Raised by: {tenant_name} ({current_user.username}) | Room: {room_number or 'N/A'}\n\nDetails: {query.description}",
+        category="Complaint Resolution",
+        priority=query.priority if query.priority in ["Low", "Medium", "High", "Urgent"] else "High",
+        status="Pending",
+        created_by=current_user.username,
+        due_date=(datetime.now() + timedelta(days=1)).strftime("%Y-%m-%d"),
+        remarks=f"Ticket {query.query_code}"
+    )
+    db.add(task)
+
+    log_audit(
+        db,
+        username=current_user.username,
+        action="CREATE",
+        entity_type="ClientQuery",
+        entity_id=str(query.id),
+        outcome="Success",
+        details=f"Raised helpdesk ticket {query.query_code} [{query.category}]: {query.subject}",
+        user_id=current_user.id
+    )
+
+    db.commit()
+    db.refresh(query)
+    return query
+
+
+@app.get("/api/queries", response_model=List[ClientQueryOut])
+def get_client_queries(
+    status: Optional[str] = Query(None),
+    category: Optional[str] = Query(None),
+    search: Optional[str] = Query(None),
+    current_user: User = Depends(authenticated_user),
+    db: Session = Depends(get_db)
+):
+    stmt = select(ClientQuery)
+    if current_user.role.lower() == "client":
+        stmt = stmt.where(
+            or_(
+                ClientQuery.user_id == current_user.id,
+                ClientQuery.client_username == current_user.username
+            )
+        )
+
+    if status and status != "All":
+        stmt = stmt.where(ClientQuery.status == status)
+    if category and category != "All":
+        stmt = stmt.where(ClientQuery.category == category)
+    if search:
+        s = f"%{search}%"
+        stmt = stmt.where(
+            or_(
+                ClientQuery.query_code.ilike(s),
+                ClientQuery.subject.ilike(s),
+                ClientQuery.description.ilike(s),
+                ClientQuery.tenant_name.ilike(s),
+                ClientQuery.client_username.ilike(s),
+                ClientQuery.room_number.ilike(s)
+            )
+        )
+
+    stmt = stmt.order_by(
+        ClientQuery.status == "Solved",
+        desc(ClientQuery.created_at)
+    )
+    return db.scalars(stmt).all()
+
+
+@app.get("/api/queries/{query_id}", response_model=ClientQueryOut)
+def get_single_query(
+    query_id: int,
+    current_user: User = Depends(authenticated_user),
+    db: Session = Depends(get_db)
+):
+    query = db.get(ClientQuery, query_id)
+    if not query:
+        raise HTTPException(404, "Query ticket not found.")
+    if current_user.role.lower() == "client" and query.user_id != current_user.id and query.client_username != current_user.username:
+        raise HTTPException(403, "Access denied to this ticket.")
+    return query
+
+
+@app.put("/api/queries/{query_id}/solve", response_model=ClientQueryOut)
+def solve_client_query(
+    query_id: int,
+    data: ClientQuerySolveRequest,
+    current_user: User = Depends(require_admin_or_master),
+    db: Session = Depends(get_db)
+):
+    query = db.get(ClientQuery, query_id)
+    if not query:
+        raise HTTPException(404, "Query ticket not found.")
+
+    query.status = data.status or "Solved"
+    query.resolution_notes = data.resolution_notes.strip()
+    query.solved_by = current_user.username
+    query.solved_at = datetime.now()
+
+    task = db.scalar(
+        select(PgTask).where(
+            or_(
+                PgTask.remarks.ilike(f"%{query.query_code}%"),
+                PgTask.title.ilike(f"%{query.query_code}%")
+            )
+        )
+    )
+    if task:
+        task.status = "Completed"
+        task.completed_date = datetime.now().strftime("%Y-%m-%d")
+        task.remarks = (task.remarks or "") + f" | Solved by {current_user.username}: {query.resolution_notes}"
+
+    date_str = datetime.now().strftime("%Y%m%d")
+    unique_suffix = uuid.uuid4().hex[:4].upper()
+    notif = Notification(
+        notification_code=f"NOTIF-RES-{date_str}-{unique_suffix}",
+        title=f"✅ Query Solved [{query.query_code}]: {query.subject}",
+        description=f"Ticket {query.query_code} has been resolved by {current_user.username}.\nResolution Notes: {query.resolution_notes}",
+        category="Complaint",
+        priority="Medium",
+        related_type="query",
+        related_id=query.id,
+        is_read=False,
+        delivery_status="Delivered"
+    )
+    db.add(notif)
+
+    log_audit(
+        db,
+        username=current_user.username,
+        action="UPDATE",
+        entity_type="ClientQuery",
+        entity_id=str(query.id),
+        outcome="Success",
+        details=f"Marked query {query.query_code} as {query.status}: {query.resolution_notes}",
+        user_id=current_user.id
+    )
+
+    db.commit()
+    db.refresh(query)
+    return query
 
 # =========================================================================
 # PRODUCTION STATIC FRONTEND SERVING

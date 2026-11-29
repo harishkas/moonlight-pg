@@ -1110,3 +1110,40 @@ class SystemHealthOut(BaseModel):
     pending_notifications_count: int
     overdue_invoices_count: int
     warnings: List[str] = []
+
+# --- Client Queries & Helpdesk ---
+class ClientQueryCreate(BaseModel):
+    category: str = "Maintenance" # Maintenance, Food, Wi-Fi, Electricity/AC, Billing, Cleaning, Other
+    subject: str
+    description: str
+    priority: str = "Medium" # Low, Medium, High, Urgent
+    room_number: Optional[str] = None
+    contact_phone: Optional[str] = None
+    tenant_name: Optional[str] = None
+
+class ClientQuerySolveRequest(BaseModel):
+    resolution_notes: str
+    status: str = "Solved" # Solved, Closed
+
+class ClientQueryOut(BaseModel):
+    id: int
+    query_code: str
+    user_id: Optional[int] = None
+    client_username: str
+    tenant_name: str
+    room_number: Optional[str] = None
+    contact_phone: Optional[str] = None
+    category: str
+    subject: str
+    description: str
+    priority: str
+    status: str
+    resolution_notes: Optional[str] = None
+    solved_by: Optional[str] = None
+    solved_at: Optional[Any] = None
+    created_at: Any
+    updated_at: Optional[Any] = None
+
+    class Config:
+        from_attributes = True
+

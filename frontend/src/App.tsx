@@ -34,7 +34,8 @@ import {
   Activity,
   ChevronDown,
   ChevronRight,
-  ChevronsUpDown
+  ChevronsUpDown,
+  LifeBuoy
 } from 'lucide-react'
 import { User, DashboardData, Tenant, Room, RentInvoice, Deposit, Expense } from './types'
 
@@ -92,6 +93,8 @@ import BackupManagementView from './components/BackupManagementView'
 import DataImportExportView from './components/DataImportExportView'
 import SystemHealthView from './components/SystemHealthView'
 import UserManagementView from './components/UserManagementView'
+import ClientQueriesView from './components/ClientQueriesView'
+import ClientQueryModal from './components/ClientQueryModal'
 import { Key } from 'lucide-react'
 
 async function api<T>(url: string, options: RequestInit = {}): Promise<T> {
@@ -153,8 +156,10 @@ export default function App() {
     | 'system-health'
     | 'settings'
     | 'users'
+    | 'queries'
 
   const [currentView, setCurrentView] = useState<ViewType>('dashboard')
+  const [raiseQueryModalOpen, setRaiseQueryModalOpen] = useState(false)
 
   // Phase 6 Notifications & Automation state
   const [notificationModalOpen, setNotificationModalOpen] = useState(false)
@@ -238,6 +243,7 @@ export default function App() {
         { id: 'tenants', label: 'Tenants Directory', icon: Users },
         { id: 'rooms', label: 'Rooms & Beds', icon: BedDouble },
         { id: 'allocations', label: 'Allocations History', icon: ClipboardList },
+        { id: 'queries', label: 'Helpdesk & Queries', icon: LifeBuoy },
       ]
     },
     {
@@ -568,6 +574,43 @@ export default function App() {
               </span>
             )}
 
+            {isClient ? (
+              <button
+                type="button"
+                className="btn-raise-query-topbar"
+                onClick={() => setRaiseQueryModalOpen(true)}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  background: '#2563eb',
+                  color: '#ffffff',
+                  border: 'none',
+                  fontWeight: 600,
+                  fontSize: '12px',
+                  padding: '5px 12px',
+                  borderRadius: '6px',
+                  cursor: 'pointer',
+                  boxShadow: '0 1px 2px rgba(0,0,0,0.1)'
+                }}
+                title="Need Help? Click to submit a query or maintenance request"
+              >
+                <LifeBuoy size={14} />
+                <span>Need Help? Raise Query</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="button button-sm button-secondary flex-row gap-6 align-center"
+                onClick={() => setCurrentView('queries')}
+                style={{ fontSize: '12px', padding: '5px 10px', borderRadius: '6px', cursor: 'pointer' }}
+                title="View client helpdesk queries"
+              >
+                <LifeBuoy size={14} className="text-primary" />
+                <span>Helpdesk Tickets</span>
+              </button>
+            )}
+
             <button
               className="icon-button"
               style={{ position: 'relative', cursor: 'pointer' }}
@@ -827,6 +870,10 @@ export default function App() {
 
           {currentView === 'users' && <UserManagementView />}
 
+          {currentView === 'queries' && (
+            <ClientQueriesView user={user} onToast={msg => setNotice(msg)} />
+          )}
+
           {currentView === 'settings' && (
             <div className="view-container">
               <div className="welcome-row">
@@ -1084,6 +1131,20 @@ export default function App() {
         }}
         isClient={isClient}
       />
+
+      {/* Client Query & Helpdesk Modal */}
+      {raiseQueryModalOpen && (
+        <ClientQueryModal
+          onClose={() => setRaiseQueryModalOpen(false)}
+          onSuccess={msg => {
+            setNotice(msg || 'Query registered successfully!')
+            refreshUnreadCount()
+            if (currentView === 'queries') {
+              // will trigger reload if on view
+            }
+          }}
+        />
+      )}
     </div>
   )
 }

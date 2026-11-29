@@ -824,3 +824,24 @@ export type DataImportPreviewData = {
   errors: Array<{ row: number; message: string }>
   duplicates: Array<{ row: number; message: string }>
 }
+
+export type ClientQuery = {
+  id: number
+  query_code: string
+  user_id?: number | null
+  client_username: string
+  tenant_name: string
+  room_number?: string | null
+  contact_phone?: string | null
+  category: string
+  subject: string
+  description: string
+  priority: 'Low' | 'Medium' | 'High' | 'Urgent' | string
+  status: 'Open' | 'In Progress' | 'Solved' | 'Closed' | string
+  resolution_notes?: string | null
+  solved_by?: string | null
+  solved_at?: string | null
+  created_at: string
+  updated_at?: string | null
+}
+
