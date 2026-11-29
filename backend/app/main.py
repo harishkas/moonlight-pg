@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse, JSONResponse
 from sqlalchemy import select, func, or_, and_, desc, asc
 from sqlalchemy.orm import Session
-from .config import APP_NAME, COOKIE_SECURE, BACKUP_TIME, LOGS, RECEIPTS, BASE
+from .config import APP_NAME, COOKIE_SECURE, BACKUP_TIME, LOGS, RECEIPTS, BASE, DATA
 from .database import Base, engine, get_db, SessionLocal
 from .models import (
     User, Tenant, Room, Bed, BedAllocation,
@@ -20,7 +20,8 @@ from .models import (
     ElectricityMeter, ElectricityReading,
     ServiceCatalog, TenantServiceSubscription,
     ServiceCharge, ServiceAuditLog,
-    Notification, PgTask
+    Notification, PgTask,
+    ReminderHistory, AuditLog, DataImportLog, ReportHistory, JobExecutionLog
 )
 from .schemas import (
     TenantCreate, TenantUpdate, TenantOut, TenantDetailOut, AllocationBrief,
@@ -153,6 +154,26 @@ def startup():
             init_system_users(db)
         except Exception:
             logger.exception("System users initialization error")
+
+        # One-time clean zero reset for production deployment
+        ZERO_RESET_MARKER = DATA / ".zero_reset_done"
+        if not ZERO_RESET_MARKER.exists():
+            try:
+                for model in [
+                    Tenant, Room, Bed, BedAllocation, RentInvoice, Payment,
+                    Deposit, DepositTransaction, Expense, Receipt, FinancialAuditLog,
+                    FoodSubscription, MealRecord, WifiSubscription, ParkingAllocation,
+                    AcSubscription, ElectricityReading, TenantServiceSubscription,
+                    ServiceCharge, ServiceAuditLog, Notification, ReminderHistory,
+                    PgTask, AuditLog, DataImportLog, ReportHistory, JobExecutionLog
+                ]:
+                    db.query(model).delete()
+                db.commit()
+                ZERO_RESET_MARKER.touch(exist_ok=True)
+                logger.info("Production zero inventory baseline initialized successfully.")
+            except Exception:
+                logger.exception("Zero reset baseline initialization error")
+
         try:
             seed_initial_data(db)
         except Exception:
@@ -170,6 +191,28 @@ def startup():
     except Exception:
         logger.exception("Startup automation engine failed")
     threading.Thread(target=backup_scheduler, daemon=True).start()
+
+@app.post("/api/admin/reset-inventory")
+def reset_inventory_to_zero(request: Request, db: Session = Depends(get_db)):
+    token = request.cookies.get("mlpg_session")
+    user_id = read_session(token) if token else None
+    if not user_id:
+        raise HTTPException(401, "Please sign in.")
+    user = db.get(User, user_id)
+    if not user or user.role.lower() != "master":
+        raise HTTPException(403, "Master Control authority required to reset inventory.")
+
+    for model in [
+        Tenant, Room, Bed, BedAllocation, RentInvoice, Payment,
+        Deposit, DepositTransaction, Expense, Receipt, FinancialAuditLog,
+        FoodSubscription, MealRecord, WifiSubscription, ParkingAllocation,
+        AcSubscription, ElectricityReading, TenantServiceSubscription,
+        ServiceCharge, ServiceAuditLog, Notification, ReminderHistory,
+        PgTask, AuditLog, DataImportLog, ReportHistory, JobExecutionLog
+    ]:
+        db.query(model).delete()
+    db.commit()
+    return {"status": "Success", "message": "All rooms, beds, tenants, and allocations have been reset to zero."}
 
 def backup_scheduler():
     while True:
