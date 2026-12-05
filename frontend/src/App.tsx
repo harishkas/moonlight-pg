@@ -550,9 +550,9 @@ export default function App() {
 
         <div className="sidebar-bottom">
           <div className="local-status">
-            <span className="status-dot" /> Local SQLite active
+            <span className="status-dot" /> System Online
           </div>
-          <small>Phase 4 · Services & Facilities</small>
+          <small>{isClient ? 'Resident Helpdesk & Portal' : 'Property Management Portal'}</small>
         </div>
       </aside>
 
@@ -924,8 +924,8 @@ export default function App() {
                       <strong>Moon Light PG</strong>
                     </div>
                     <div className="info-item">
-                      <small>Current Phase</small>
-                      <strong>Phase 4 (Food, Facilities & Additional Services)</strong>
+                      <small>Edition</small>
+                      <strong>Enterprise Property Management</strong>
                     </div>
                     <div className="info-item">
                       <small>Database Mode</small>
@@ -970,7 +970,7 @@ export default function App() {
           )}
 
           <div className="footer-note">
-            Moon Light PG · Phase 4 Food, Facilities & Services · Local-first Windows Application
+            Moon Light PG · Property & Resident Management System
           </div>
         </div>
       </main>

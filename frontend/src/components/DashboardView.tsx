@@ -71,9 +71,13 @@ export default function DashboardView({
       {/* Top Welcome / Action Bar */}
       <div className="welcome-row">
         <div>
-          <p className="eyebrow">PROPERTY OVERVIEW · PHASE 2</p>
+          <p className="eyebrow">{isClient ? 'RESIDENT PORTAL' : 'PROPERTY OVERVIEW'}</p>
           <h1>{dash.property_name}</h1>
-          <p className="muted">Live operational status, room inventory, and resident allocations.</p>
+          <p className="muted">
+            {isClient
+              ? 'Room availability, dining plans, and resident helpdesk support.'
+              : 'Live operational status, room inventory, and resident allocations.'}
+          </p>
         </div>
         <div className="action-buttons-group">
           <button className="btn-secondary" onClick={onRefresh}>
