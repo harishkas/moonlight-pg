@@ -14,7 +14,8 @@ from .models import (
     User, Tenant, Room, Bed, BedAllocation, RentInvoice, Payment,
     Expense, Notification, NotificationPreference, ReminderHistory,
     ScheduledJob, JobExecutionLog, ReportHistory, PgTask, AuditLog,
-    DataImportLog, FoodSubscription, ParkingAllocation, ServiceCharge
+    DataImportLog, FoodSubscription, ParkingAllocation, ServiceCharge,
+    ClientQuery
 )
 from .schemas import (
     NotificationOut, NotificationPreferenceOut, NotificationPreferenceUpdate,
@@ -112,13 +113,46 @@ def serialize_task(t: PgTask, db: Session) -> dict:
 # 1. NOTIFICATIONS
 # =========================================================================
 
-def _exclude_internal_notifications(stmt, user: User):
-    """Hide internal backup and system alerts from non-staff (client) accounts."""
+def _exclude_internal_notifications(stmt, user: User, db: Session):
+    """Hide internal alerts and other residents' data from client accounts."""
     if user.role.lower() == "client":
         stmt = stmt.where(
             Notification.category.notin_(["Backup Status", "System Alerts"]),
             or_(Notification.related_type.is_(None), Notification.related_type != "backup"),
         )
+        # Only show this client's own query resolution notifications or own tenant alerts
+        own_query_ids = db.scalars(
+            select(ClientQuery.id).where(
+                or_(
+                    ClientQuery.user_id == user.id,
+                    ClientQuery.client_username == user.username
+                )
+            )
+        ).all()
+        matched_tenant = db.scalar(
+            select(Tenant).where(
+                or_(
+                    func.lower(Tenant.full_name) == func.lower(user.username),
+                    Tenant.mobile == user.username
+                )
+            )
+        )
+        allowed_filters = []
+        if own_query_ids:
+            allowed_filters.append(
+                and_(
+                    Notification.related_type == "query",
+                    Notification.related_id.in_(own_query_ids),
+                    Notification.notification_code.like("NOTIF-RES-%")
+                )
+            )
+        if matched_tenant:
+            allowed_filters.append(Notification.tenant_id == matched_tenant.id)
+
+        if allowed_filters:
+            stmt = stmt.where(or_(*allowed_filters))
+        else:
+            stmt = stmt.where(Notification.id == -1)
     return stmt
 
 @router.get("/api/notifications", response_model=List[NotificationOut])
@@ -134,7 +168,7 @@ def list_notifications(
     db: Session = Depends(get_db)
 ):
     query = select(Notification).where(Notification.is_dismissed == is_dismissed)
-    query = _exclude_internal_notifications(query, user)
+    query = _exclude_internal_notifications(query, user, db)
     if category and category.lower() != "all":
         query = query.where(Notification.category.ilike(category))
     if priority and priority.lower() != "all":
@@ -158,7 +192,7 @@ def get_unread_notification_count(
         Notification.is_read == False,
         Notification.is_dismissed == False
     )
-    stmt = _exclude_internal_notifications(stmt, user)
+    stmt = _exclude_internal_notifications(stmt, user, db)
     count = db.scalar(stmt) or 0
     return {"count": count}
 

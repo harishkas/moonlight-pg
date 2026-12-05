@@ -234,69 +234,90 @@ export default function App() {
     'system': false,
   })
 
-  const treeBranches = [
-    {
-      id: 'core',
-      label: 'Core & Residents',
-      icon: Users,
-      items: [
-        { id: 'tenants', label: 'Tenants Directory', icon: Users },
-        { id: 'rooms', label: 'Rooms & Beds', icon: BedDouble },
-        { id: 'allocations', label: 'Allocations History', icon: ClipboardList },
-        { id: 'queries', label: 'Helpdesk & Queries', icon: LifeBuoy },
+  const CLIENT_ALLOWED_VIEWS: ViewType[] = ['dashboard', 'rooms', 'food-plans', 'queries']
+
+  const treeBranches = isClient
+    ? [
+        {
+          id: 'core',
+          label: 'Resident Portal',
+          icon: Users,
+          items: [
+            { id: 'rooms', label: 'Rooms & Beds Availability', icon: BedDouble },
+            { id: 'food-plans', label: 'Food Menu & Plans', icon: Utensils },
+            { id: 'queries', label: 'Helpdesk & Queries', icon: LifeBuoy },
+          ]
+        }
       ]
-    },
-    {
-      id: 'financial',
-      label: 'Financial Management',
-      icon: Wallet,
-      items: [
-        { id: 'financial', label: 'Financial Dashboard', icon: TrendingUp },
-        { id: 'rent', label: 'Rent Management', icon: Wallet },
-        { id: 'payments', label: 'Payments & Collections', icon: CreditCard },
-        { id: 'deposits', label: 'Advance & Deposits', icon: ShieldCheck },
-        { id: 'expenses', label: 'Expenses', icon: TrendingDown },
-        { id: 'receipts', label: 'Receipts Archive', icon: ReceiptIcon },
-        { id: 'reports', label: 'Financial Reports', icon: FileSpreadsheet },
+    : [
+        {
+          id: 'core',
+          label: 'Core & Residents',
+          icon: Users,
+          items: [
+            { id: 'tenants', label: 'Tenants Directory', icon: Users },
+            { id: 'rooms', label: 'Rooms & Beds', icon: BedDouble },
+            { id: 'allocations', label: 'Allocations History', icon: ClipboardList },
+            { id: 'queries', label: 'Helpdesk & Queries', icon: LifeBuoy },
+          ]
+        },
+        {
+          id: 'financial',
+          label: 'Financial Management',
+          icon: Wallet,
+          items: [
+            { id: 'financial', label: 'Financial Dashboard', icon: TrendingUp },
+            { id: 'rent', label: 'Rent Management', icon: Wallet },
+            { id: 'payments', label: 'Payments & Collections', icon: CreditCard },
+            { id: 'deposits', label: 'Advance & Deposits', icon: ShieldCheck },
+            { id: 'expenses', label: 'Expenses', icon: TrendingDown },
+            { id: 'receipts', label: 'Receipts Archive', icon: ReceiptIcon },
+            { id: 'reports', label: 'Financial Reports', icon: FileSpreadsheet },
+          ]
+        },
+        {
+          id: 'services',
+          label: 'Services & Facilities',
+          icon: Utensils,
+          items: [
+            { id: 'food-plans', label: 'Food Planning', icon: Utensils },
+            { id: 'food-subs', label: 'Food Subscriptions', icon: Coffee },
+            { id: 'parking', label: 'Parking Management', icon: Car },
+            { id: 'electricity', label: 'Electricity & Meters', icon: Zap },
+          ]
+        },
+        {
+          id: 'automation',
+          label: 'Automation & Analytics',
+          icon: BarChart3,
+          items: [
+            { id: 'analytics', label: 'Business Analytics', icon: BarChart3 },
+            { id: 'automated-reports', label: 'Automated Reports', icon: FileSpreadsheet },
+            { id: 'notifications', label: 'Notification Center', icon: Bell },
+            { id: 'tasks', label: 'Task Management', icon: CheckSquare },
+            { id: 'automation', label: 'Automation & Jobs', icon: Layers },
+            { id: 'audit-logs', label: 'System Audit Logs', icon: History },
+            { id: 'backup-manager', label: 'Backup & Recovery', icon: HardDrive },
+            { id: 'import-export', label: 'Data Import & Export', icon: FileCheck2 },
+            { id: 'system-health', label: 'System Health', icon: Activity },
+          ]
+        },
+        {
+          id: 'system',
+          label: 'System & Control',
+          icon: Settings,
+          items: [
+            { id: 'settings', label: 'Settings & Backups', icon: Settings },
+            ...(isMaster ? [{ id: 'users', label: 'User & Access Control', icon: Key }] : [])
+          ]
+        }
       ]
-    },
-    {
-      id: 'services',
-      label: 'Services & Facilities',
-      icon: Utensils,
-      items: [
-        { id: 'food-plans', label: 'Food Planning', icon: Utensils },
-        { id: 'food-subs', label: 'Food Subscriptions', icon: Coffee },
-        { id: 'parking', label: 'Parking Management', icon: Car },
-        { id: 'electricity', label: 'Electricity & Meters', icon: Zap },
-      ]
-    },
-    {
-      id: 'automation',
-      label: 'Automation & Analytics',
-      icon: BarChart3,
-      items: [
-        { id: 'analytics', label: 'Business Analytics', icon: BarChart3 },
-        { id: 'automated-reports', label: 'Automated Reports', icon: FileSpreadsheet },
-        { id: 'notifications', label: 'Notification Center', icon: Bell },
-        { id: 'tasks', label: 'Task Management', icon: CheckSquare },
-        { id: 'automation', label: 'Automation & Jobs', icon: Layers },
-        { id: 'audit-logs', label: 'System Audit Logs', icon: History },
-        { id: 'backup-manager', label: 'Backup & Recovery', icon: HardDrive },
-        { id: 'import-export', label: 'Data Import & Export', icon: FileCheck2 },
-        { id: 'system-health', label: 'System Health', icon: Activity },
-      ]
-    },
-    {
-      id: 'system',
-      label: 'System & Control',
-      icon: Settings,
-      items: [
-        { id: 'settings', label: 'Settings & Backups', icon: Settings },
-        ...(isMaster ? [{ id: 'users', label: 'User & Access Control', icon: Key }] : [])
-      ]
+
+  useEffect(() => {
+    if (isClient && !CLIENT_ALLOWED_VIEWS.includes(currentView)) {
+      setCurrentView('dashboard')
     }
-  ]
+  }, [isClient, currentView])
 
   // Automatically keep parent branch open when viewing one of its sub-items
   useEffect(() => {
@@ -664,6 +685,7 @@ export default function App() {
           {currentView === 'dashboard' && (
             <DashboardView
               dash={dash}
+              isClient={isClient}
               onRefresh={refreshDashboard}
               onNavigate={(viewId) => setCurrentView(viewId)}
               onAddTenant={!isClient ? () => {
@@ -998,6 +1020,7 @@ export default function App() {
       {detailRoom && (
         <RoomDetailModal
           room={detailRoom}
+          isClient={isClient}
           onClose={() => setDetailRoom(null)}
           onRefresh={async () => {
             const updated = await api<Room>(`/api/rooms/${detailRoom.id}`)
@@ -1127,7 +1150,11 @@ export default function App() {
         onRefreshUnread={refreshUnreadCount}
         onNavigateTo={view => {
           setNotificationModalOpen(false)
-          setCurrentView(view as ViewType)
+          if (isClient && !CLIENT_ALLOWED_VIEWS.includes(view as ViewType)) {
+            setCurrentView('queries')
+          } else {
+            setCurrentView(view as ViewType)
+          }
         }}
         isClient={isClient}
       />

@@ -15,12 +15,14 @@ import {
   Utensils,
   Coffee,
   Car,
-  Zap
+  Zap,
+  LifeBuoy
 } from 'lucide-react'
 import { DashboardData } from '../types'
 
 interface Props {
   dash: DashboardData | null
+  isClient?: boolean
   onRefresh: () => void
   onAddTenant?: () => void
   onAddRoom?: () => void
@@ -31,6 +33,7 @@ interface Props {
 
 export default function DashboardView({
   dash,
+  isClient = false,
   onRefresh,
   onAddTenant,
   onAddRoom,
@@ -141,23 +144,27 @@ export default function DashboardView({
           <small>Under service</small>
         </div>
 
-        <div className="stat-card">
-          <div className="stat-top">
-            <span>Active Tenants</span>
-            <span className="stat-icon"><Users size={16} /></span>
-          </div>
-          <strong className="stat-value text-primary">{dash.active_tenants}</strong>
-          <small>Currently staying</small>
-        </div>
+        {!isClient && (
+          <>
+            <div className="stat-card">
+              <div className="stat-top">
+                <span>Active Tenants</span>
+                <span className="stat-icon"><Users size={16} /></span>
+              </div>
+              <strong className="stat-value text-primary">{dash.active_tenants}</strong>
+              <small>Currently staying</small>
+            </div>
 
-        <div className="stat-card">
-          <div className="stat-top">
-            <span>Vacated Tenants</span>
-            <span className="stat-icon"><Users size={16} /></span>
-          </div>
-          <strong className="stat-value">{dash.vacated_tenants}</strong>
-          <small>Past checkouts</small>
-        </div>
+            <div className="stat-card">
+              <div className="stat-top">
+                <span>Vacated Tenants</span>
+                <span className="stat-icon"><Users size={16} /></span>
+              </div>
+              <strong className="stat-value">{dash.vacated_tenants}</strong>
+              <small>Past checkouts</small>
+            </div>
+          </>
+        )}
 
         <div className="stat-card highlight-rate">
           <div className="stat-top">
@@ -175,8 +182,12 @@ export default function DashboardView({
         <section className="panel">
           <div className="panel-heading">
             <div>
-              <h2>Room Occupancy Overview</h2>
-              <p className="muted">Live map of all rooms, beds, and current occupants.</p>
+              <h2>{isClient ? 'Room Availability Overview' : 'Room Occupancy Overview'}</h2>
+              <p className="muted">
+                {isClient
+                  ? 'Live map of rooms and bed availability.'
+                  : 'Live map of all rooms, beds, and current occupants.'}
+              </p>
             </div>
             <span className="badge badge-primary">{dash.total_rooms} Rooms Total</span>
           </div>
@@ -248,74 +259,89 @@ export default function DashboardView({
             <div className="check-row cursor-pointer" onClick={() => onNavigate?.('food-plans')}>
               <span className="check"><Utensils size={13} /></span>
               <div>
-                <strong>Food Planning</strong>
+                <strong>{isClient ? 'Food Menu & Plans' : 'Food Planning'}</strong>
                 <small>Breakfast, lunch & dinner meal plans</small>
               </div>
-              <span className="done">Configure →</span>
+              <span className="done">{isClient ? 'View →' : 'Configure →'}</span>
             </div>
 
-            <div className="check-row cursor-pointer" onClick={() => onNavigate?.('food-subs')}>
-              <span className="check"><Coffee size={13} /></span>
-              <div>
-                <strong>Food Subscriptions</strong>
-                <small>Active resident food subscriptions</small>
+            {isClient ? (
+              <div className="check-row cursor-pointer" onClick={() => onNavigate?.('queries')}>
+                <span className="check"><LifeBuoy size={13} /></span>
+                <div>
+                  <strong>Helpdesk & Queries</strong>
+                  <small>Raise a request or track resolution status</small>
+                </div>
+                <span className="done">Open →</span>
               </div>
-              <span className="done">Manage →</span>
-            </div>
+            ) : (
+              <>
+                <div className="check-row cursor-pointer" onClick={() => onNavigate?.('food-subs')}>
+                  <span className="check"><Coffee size={13} /></span>
+                  <div>
+                    <strong>Food Subscriptions</strong>
+                    <small>Active resident food subscriptions</small>
+                  </div>
+                  <span className="done">Manage →</span>
+                </div>
 
-            <div className="check-row cursor-pointer" onClick={() => onNavigate?.('parking')}>
-              <span className="check"><Car size={13} /></span>
-              <div>
-                <strong>Parking Management</strong>
-                <small>Two-wheeler & four-wheeler slot allocations</small>
-              </div>
-              <span className="done">Manage →</span>
-            </div>
+                <div className="check-row cursor-pointer" onClick={() => onNavigate?.('parking')}>
+                  <span className="check"><Car size={13} /></span>
+                  <div>
+                    <strong>Parking Management</strong>
+                    <small>Two-wheeler & four-wheeler slot allocations</small>
+                  </div>
+                  <span className="done">Manage →</span>
+                </div>
 
-            <div className="check-row cursor-pointer" onClick={() => onNavigate?.('electricity')}>
-              <span className="check"><Zap size={13} /></span>
-              <div>
-                <strong>Electricity & Meters</strong>
-                <small>Digital room sub-meter tracking & billing</small>
-              </div>
-              <span className="done">Manage →</span>
-            </div>
+                <div className="check-row cursor-pointer" onClick={() => onNavigate?.('electricity')}>
+                  <span className="check"><Zap size={13} /></span>
+                  <div>
+                    <strong>Electricity & Meters</strong>
+                    <small>Digital room sub-meter tracking & billing</small>
+                  </div>
+                  <span className="done">Manage →</span>
+                </div>
+              </>
+            )}
           </section>
 
-          <section className="panel">
-            <div className="panel-heading">
-              <div>
-                <h2>System & Backups</h2>
-                <p className="muted">Local-first data persistence</p>
+          {!isClient && (
+            <section className="panel">
+              <div className="panel-heading">
+                <div>
+                  <h2>System & Backups</h2>
+                  <p className="muted">Local-first data persistence</p>
+                </div>
+                <ShieldCheck color="#24865b" />
               </div>
-              <ShieldCheck color="#24865b" />
-            </div>
 
-            <div className="system-row">
-              <Database size={16} />
-              <span>SQLite Storage (WAL Mode)</span>
-              <strong className="online">Connected</strong>
-            </div>
-            <div className="system-row">
-              <Server size={16} />
-              <span>FastAPI Backend + Vite Server</span>
-              <strong className="online">Active</strong>
-            </div>
-            <div className="system-row">
-              <ShieldCheck size={16} />
-              <span>Argon2 Protected Session</span>
-              <strong className="online">Authenticated</strong>
-            </div>
+              <div className="system-row">
+                <Database size={16} />
+                <span>SQLite Storage (WAL Mode)</span>
+                <strong className="online">Connected</strong>
+              </div>
+              <div className="system-row">
+                <Server size={16} />
+                <span>FastAPI Backend + Vite Server</span>
+                <strong className="online">Active</strong>
+              </div>
+              <div className="system-row">
+                <ShieldCheck size={16} />
+                <span>Argon2 Protected Session</span>
+                <strong className="online">Authenticated</strong>
+              </div>
 
-            <button
-              className="secondary backup-button"
-              onClick={triggerBackup}
-              disabled={backingUp}
-            >
-              <Database size={16} /> {backingUp ? 'Creating snapshot...' : 'Create Backup Snapshot'}
-            </button>
-            {backupNotice && <div className="notice">{backupNotice}</div>}
-          </section>
+              <button
+                className="secondary backup-button"
+                onClick={triggerBackup}
+                disabled={backingUp}
+              >
+                <Database size={16} /> {backingUp ? 'Creating snapshot...' : 'Create Backup Snapshot'}
+              </button>
+              {backupNotice && <div className="notice">{backupNotice}</div>}
+            </section>
+          )}
         </div>
       </div>
     </div>

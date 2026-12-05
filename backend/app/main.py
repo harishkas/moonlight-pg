@@ -75,11 +75,59 @@ app.add_middleware(
 )
 
 # --- Role-Based Access Control (RBAC) Interceptor Middleware ---
+CLIENT_ALLOWED_GET_EXACT = {
+    "/api/auth/me",
+    "/api/health",
+    "/api/dashboard",
+    "/api/rooms",
+    "/api/beds",
+    "/api/food/plans",
+    "/api/services/catalog",
+    "/api/services/wifi",
+    "/api/queries",
+    "/api/notifications",
+    "/api/notifications/unread-count",
+}
+
+def _is_client_allowed_get(path: str) -> bool:
+    if path in CLIENT_ALLOWED_GET_EXACT:
+        return True
+    if path.startswith("/api/rooms/") or path.startswith("/api/queries/"):
+        return True
+    return False
+
 @app.middleware("http")
 async def role_access_middleware(request: Request, call_next):
+    path = request.url.path
+
+    # Enforce read restrictions on resident/client accounts for Option 2 privacy
+    if request.method == "GET" and path.startswith("/api/"):
+        if not _is_client_allowed_get(path):
+            token = request.cookies.get("mlpg_session")
+            if token:
+                user_id = read_session(token)
+                if user_id:
+                    with SessionLocal() as db:
+                        user = db.get(User, user_id)
+                        if user and user.role.lower() == "client":
+                            log_audit(
+                                db,
+                                username=user.username,
+                                action="DENIED",
+                                entity_type="RBAC",
+                                outcome="Blocked",
+                                details=f"Client '{user.username}' attempted restricted read on {path}",
+                                user_id=user.id
+                            )
+                            return JSONResponse(
+                                status_code=403,
+                                content={
+                                    "detail": "Access Denied: This section is restricted to PG Management & Staff."
+                                }
+                            )
+
     # Enforce write restrictions on state-modifying requests
     if request.method in ["POST", "PUT", "PATCH", "DELETE"]:
-        path = request.url.path
         # Allow login, logout, docs, and report generation preview
         if path not in ["/api/auth/login", "/api/auth/logout", "/docs", "/openapi.json", "/api/reports/generate"]:
             token = request.cookies.get("mlpg_session")
@@ -921,7 +969,7 @@ def delete_tenant(
 # ROOM & BED MANAGEMENT (Phase 2)
 # ==========================================
 
-def serialize_room(r: Room, db: Session) -> dict:
+def serialize_room(r: Room, db: Session, include_occupant: bool = True) -> dict:
     beds = db.scalars(select(Bed).where(Bed.room_id == r.id).order_by(Bed.bed_number)).all()
     bed_outs = []
     occupied_count = 0
@@ -930,20 +978,21 @@ def serialize_room(r: Room, db: Session) -> dict:
         occ_info = None
         if b.status == "Occupied":
             occupied_count += 1
-            active_alloc = db.scalar(
-                select(BedAllocation).where(BedAllocation.bed_id == b.id, BedAllocation.is_active == True)
-            )
-            if active_alloc:
-                t = db.get(Tenant, active_alloc.tenant_id)
-                if t:
-                    occ_info = {
-                        "tenant_id": t.id,
-                        "tenant_code": t.tenant_code,
-                        "full_name": t.full_name,
-                        "mobile": t.mobile,
-                        "allocation_id": active_alloc.id,
-                        "allocation_date": active_alloc.allocation_date
-                    }
+            if include_occupant:
+                active_alloc = db.scalar(
+                    select(BedAllocation).where(BedAllocation.bed_id == b.id, BedAllocation.is_active == True)
+                )
+                if active_alloc:
+                    t = db.get(Tenant, active_alloc.tenant_id)
+                    if t:
+                        occ_info = {
+                            "tenant_id": t.id,
+                            "tenant_code": t.tenant_code,
+                            "full_name": t.full_name,
+                            "mobile": t.mobile,
+                            "allocation_id": active_alloc.id,
+                            "allocation_date": active_alloc.allocation_date
+                        }
         elif b.status == "Available":
             available_count += 1
 
@@ -992,7 +1041,8 @@ def get_rooms(
 
     query = query.order_by(Room.floor, Room.room_number)
     rooms = db.scalars(query).all()
-    return [serialize_room(r, db) for r in rooms]
+    include_occ = user.role.lower() != "client"
+    return [serialize_room(r, db, include_occupant=include_occ) for r in rooms]
 
 @app.post("/api/rooms", response_model=RoomOut)
 def create_room(
@@ -1042,7 +1092,7 @@ def get_room_details(
     room = db.get(Room, room_id)
     if not room:
         raise HTTPException(404, "Room not found.")
-    return serialize_room(room, db)
+    return serialize_room(room, db, include_occupant=(user.role.lower() != "client"))
 
 @app.put("/api/rooms/{room_id}", response_model=RoomOut)
 def update_room(
@@ -1177,10 +1227,11 @@ def get_beds(
         query = query.where(Bed.status.ilike(status))
 
     beds = db.scalars(query.order_by(Bed.room_id, Bed.bed_number)).all()
+    include_occ = user.role.lower() != "client"
     results = []
     for b in beds:
         occ = None
-        if b.status == "Occupied":
+        if include_occ and b.status == "Occupied":
             alloc = db.scalar(select(BedAllocation).where(BedAllocation.bed_id == b.id, BedAllocation.is_active == True))
             if alloc:
                 t = db.get(Tenant, alloc.tenant_id)
@@ -2897,17 +2948,23 @@ def get_dashboard(
     user: User = Depends(authenticated_user),
     db: Session = Depends(get_db)
 ):
+    is_client = user.role.lower() == "client"
     total_rooms = db.scalar(select(func.count(Room.id))) or 0
     total_beds = db.scalar(select(func.count(Bed.id))) or 0
     occupied_beds = db.scalar(select(func.count(Bed.id)).where(Bed.status == "Occupied")) or 0
     available_beds = db.scalar(select(func.count(Bed.id)).where(Bed.status == "Available")) or 0
     maintenance_beds = db.scalar(select(func.count(Bed.id)).where(Bed.status == "Maintenance")) or 0
 
-    active_tenants = db.scalar(select(func.count(Tenant.id)).where(Tenant.status == "Active")) or 0
-    vacated_tenants = db.scalar(select(func.count(Tenant.id)).where(Tenant.status == "Vacated")) or 0
-    pending_tenants = db.scalar(select(func.count(Tenant.id)).where(Tenant.status == "Pending")) or 0
-
-    registered_users = db.scalar(select(func.count(User.id))) or 1
+    if is_client:
+        active_tenants = 0
+        vacated_tenants = 0
+        pending_tenants = 0
+        registered_users = 0
+    else:
+        active_tenants = db.scalar(select(func.count(Tenant.id)).where(Tenant.status == "Active")) or 0
+        vacated_tenants = db.scalar(select(func.count(Tenant.id)).where(Tenant.status == "Vacated")) or 0
+        pending_tenants = db.scalar(select(func.count(Tenant.id)).where(Tenant.status == "Pending")) or 0
+        registered_users = db.scalar(select(func.count(User.id))) or 1
     occupancy_rate = round((occupied_beds / total_beds * 100), 1) if total_beds > 0 else 0.0
 
     rooms = db.scalars(select(Room).order_by(Room.floor, Room.room_number)).all()
@@ -2918,12 +2975,13 @@ def get_dashboard(
         avail_beds = [b for b in beds if b.status == "Available"]
 
         occupant_names = []
-        for b in occ_beds:
-            alloc = db.scalar(select(BedAllocation).where(BedAllocation.bed_id == b.id, BedAllocation.is_active == True))
-            if alloc:
-                t = db.get(Tenant, alloc.tenant_id)
-                if t:
-                    occupant_names.append(f"{t.full_name} ({b.bed_number})")
+        if not is_client:
+            for b in occ_beds:
+                alloc = db.scalar(select(BedAllocation).where(BedAllocation.bed_id == b.id, BedAllocation.is_active == True))
+                if alloc:
+                    t = db.get(Tenant, alloc.tenant_id)
+                    if t:
+                        occupant_names.append(f"{t.full_name} ({b.bed_number})")
 
         room_items.append({
             "id": r.id,

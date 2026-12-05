@@ -4,12 +4,13 @@ import { Room } from '../types'
 
 interface Props {
   room: Room
+  isClient?: boolean
   onClose: () => void
   onRefresh: () => void
   onVacate: (allocationId: number, tenantName: string, bedNumber: string, roomNumber: string) => void
 }
 
-export default function RoomDetailModal({ room, onClose, onRefresh, onVacate }: Props) {
+export default function RoomDetailModal({ room, isClient = false, onClose, onRefresh, onVacate }: Props) {
   const [addingBed, setAddingBed] = useState(false)
   const [newBedNumber, setNewBedNumber] = useState(`Bed ${room.beds.length + 1}`)
   const [newBedRent, setNewBedRent] = useState(room.monthly_rent)
@@ -127,7 +128,7 @@ export default function RoomDetailModal({ room, onClose, onRefresh, onVacate }: 
 
         <div className="flex-between align-center margin-top-16 margin-bottom-12">
           <h4>Configured Beds in Room</h4>
-          {!addingBed && (
+          {!isClient && !addingBed && (
             <button className="btn-secondary btn-sm" onClick={() => setAddingBed(true)}>
               <Plus size={14} /> Add Bed
             </button>
@@ -183,12 +184,14 @@ export default function RoomDetailModal({ room, onClose, onRefresh, onVacate }: 
                   </div>
                   <div className="flex-between align-center margin-top-8">
                     <small className="muted-text">Since: {bed.occupant.allocation_date}</small>
-                    <button
-                      className="btn-danger-outline btn-xs"
-                      onClick={() => onVacate(bed.occupant!.allocation_id, bed.occupant!.full_name, bed.bed_number, room.room_number)}
-                    >
-                      Vacate Tenant
-                    </button>
+                    {!isClient && (
+                      <button
+                        className="btn-danger-outline btn-xs"
+                        onClick={() => onVacate(bed.occupant!.allocation_id, bed.occupant!.full_name, bed.bed_number, room.room_number)}
+                      >
+                        Vacate Tenant
+                      </button>
+                    )}
                   </div>
                 </div>
               ) : (
@@ -198,24 +201,34 @@ export default function RoomDetailModal({ room, onClose, onRefresh, onVacate }: 
                       <span className="text-success flex-row gap-4 align-center">
                         <CheckCircle size={14} /> Ready for allocation
                       </span>
-                      <button
-                        className="btn-secondary btn-xs"
-                        onClick={() => toggleBedStatus(bed.id, bed.status)}
-                      >
-                        <Wrench size={12} /> Set Maintenance
-                      </button>
+                      {!isClient && (
+                        <button
+                          className="btn-secondary btn-xs"
+                          onClick={() => toggleBedStatus(bed.id, bed.status)}
+                        >
+                          <Wrench size={12} /> Set Maintenance
+                        </button>
+                      )}
+                    </div>
+                  ) : bed.status === 'Occupied' ? (
+                    <div className="flex-between align-center">
+                      <span className="muted-text flex-row gap-4 align-center">
+                        <UserCheck size={14} /> Occupied
+                      </span>
                     </div>
                   ) : (
                     <div className="flex-between align-center">
                       <span className="text-warning flex-row gap-4 align-center">
                         <Wrench size={14} /> In Maintenance
                       </span>
-                      <button
-                        className="btn-secondary btn-xs"
-                        onClick={() => toggleBedStatus(bed.id, bed.status)}
-                      >
-                        <CheckCircle size={12} /> Set Available
-                      </button>
+                      {!isClient && (
+                        <button
+                          className="btn-secondary btn-xs"
+                          onClick={() => toggleBedStatus(bed.id, bed.status)}
+                        >
+                          <CheckCircle size={12} /> Set Available
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>

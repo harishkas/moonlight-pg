@@ -24,9 +24,11 @@ export default function NotificationCenterModal({ isOpen, onClose, onNavigateTo,
   useEffect(() => {
     if (isOpen) {
       loadNotifications()
-      loadPreferences()
+      if (!isClient) {
+        loadPreferences()
+      }
     }
-  }, [isOpen])
+  }, [isOpen, isClient])
 
   const loadNotifications = async () => {
     setLoading(true)
