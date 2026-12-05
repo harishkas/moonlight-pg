@@ -118,7 +118,12 @@ export default function App() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
-  const [menu, setMenu] = useState(false)
+  const [menu, setMenu] = useState<boolean>(() => typeof window !== 'undefined' ? window.innerWidth > 768 : true)
+  const closeMenuOnMobile = () => {
+    if (typeof window !== 'undefined' && window.innerWidth <= 768) {
+      setMenu(false)
+    }
+  }
   const [notice, setNotice] = useState('')
 
   // Current view navigation
@@ -447,16 +452,16 @@ export default function App() {
   }
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${menu ? 'sidebar-open' : 'sidebar-collapsed'}`}>
       {/* Sidebar Navigation */}
-      <aside className={`sidebar ${menu ? 'open' : ''}`}>
+      <aside className={`sidebar ${menu ? 'open' : 'collapsed'}`}>
         <div className="sidebar-brand">
           <div className="small-mark"><Building2 size={20} /></div>
           <div>
             <strong>Moon Light PG</strong>
             <small>Management System</small>
           </div>
-          <button className="mobile-close" onClick={() => setMenu(false)}><X /></button>
+          <button type="button" className="mobile-close" title="Collapse sidebar" onClick={() => setMenu(false)}><X size={16} /></button>
         </div>
 
         <div className="sidebar-scrollable">
@@ -466,7 +471,7 @@ export default function App() {
               className={`nav-item nav-home-item ${currentView === 'dashboard' ? 'active' : ''}`}
               onClick={() => {
                 setCurrentView('dashboard')
-                setMenu(false)
+                closeMenuOnMobile()
               }}
             >
               <LayoutDashboard size={16} />
@@ -526,7 +531,7 @@ export default function App() {
                             onClick={() => {
                               setCurrentView(id as ViewType)
                               if (id === 'tenants') setDetailTenantId(null)
-                              setMenu(false)
+                              closeMenuOnMobile()
                             }}
                           >
                             <span className="tree-leaf-indicator" />
@@ -557,7 +562,7 @@ export default function App() {
       <main className="main-area">
         <header className="topbar">
           <div className="flex-row gap-12 align-center">
-            <button className="mobile-menu" onClick={() => setMenu(true)}><Menu /></button>
+            <button type="button" className="mobile-menu" title={menu ? 'Collapse menu' : 'Open menu'} onClick={() => setMenu(prev => !prev)}><Menu size={18} /></button>
             <div>
               <span className="crumb">Moon Light PG /</span>
               {currentView === 'tenants' && detailTenantId ? (
