@@ -4,7 +4,7 @@ BASE = 'http://127.0.0.1:8000'
 
 # 1. Master login
 s_master = requests.Session()
-r_m = s_master.post(f'{BASE}/api/auth/login', json={'username': 'master', 'password': 'MoonLightMaster2026!'})
+r_m = s_master.post(f'{BASE}/api/auth/login', json={'username': 'master', 'password': '419811@'})
 assert r_m.status_code == 200, f'Master login failed: {r_m.text}'
 print('1. Master login: PASS')
 
@@ -17,7 +17,7 @@ print(f'2. Initial inventory check: 0 rooms, 0 tenants: PASS')
 
 # 3. Admin login and attempt write
 s_admin = requests.Session()
-r_a = s_admin.post(f'{BASE}/api/auth/login', json={'username': 'admin', 'password': 'MoonLightAdmin2026!'})
+r_a = s_admin.post(f'{BASE}/api/auth/login', json={'username': 'admin', 'password': '123456'})
 assert r_a.status_code == 200
 
 # Admin attempts to add a room

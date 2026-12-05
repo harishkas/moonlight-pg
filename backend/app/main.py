@@ -379,9 +379,9 @@ def health():
 
 @app.post("/api/auth/login")
 def login(data: dict, response: Response, db: Session = Depends(get_db)):
-    username = str(data.get("username", "")).strip()
+    username = str(data.get("username", "")).strip().lower()
     password = str(data.get("password", ""))
-    user = db.scalar(select(User).where(User.username == username))
+    user = db.scalar(select(User).where(func.lower(User.username) == username))
     if not user or not user.is_active or not verify_password(password, user.password_hash):
         log_audit(db, username=username or "anonymous", action="LOGIN", entity_type="User", outcome="Failed", details="Invalid credentials attempted")
         raise HTTPException(401, "Invalid username or password.")
@@ -406,9 +406,7 @@ def logout(response: Response, user: User = Depends(authenticated_user), db: Ses
 # ==========================================
 
 @app.get("/api/users")
-def get_users(user: User = Depends(authenticated_user), db: Session = Depends(get_db)):
-    if user.role.lower() == "client":
-        raise HTTPException(403, "Access Denied: Client accounts cannot view user accounts.")
+def get_users(user: User = Depends(require_master), db: Session = Depends(get_db)):
     users = db.scalars(select(User).order_by(User.id)).all()
     return [
         {
@@ -428,8 +426,8 @@ def create_user(data: dict, user: User = Depends(require_master), db: Session = 
     role = str(data.get("role", "client")).strip().lower()
     if not username or len(username) < 3:
         raise HTTPException(400, "Username must be at least 3 characters.")
-    if not password or len(password) < 6:
-        raise HTTPException(400, "Password must be at least 6 characters.")
+    if not password or len(password) < 5:
+        raise HTTPException(400, "Password must be at least 5 characters.")
     if role not in ["master", "admin", "subadmin", "client"]:
         raise HTTPException(400, "Role must be 'master', 'admin', 'subadmin', or 'client'.")
     existing = db.scalar(select(User).where(User.username == username))
@@ -450,8 +448,8 @@ def change_password(user_id: int, data: dict, user: User = Depends(require_admin
     if user.role.lower() != "master" and target.role.lower() in ["master", "admin"] and user.id != target.id:
         raise HTTPException(403, "Only Master Control can change administrator passwords.")
     new_password = str(data.get("new_password", ""))
-    if not new_password or len(new_password) < 6:
-        raise HTTPException(400, "Password must be at least 6 characters.")
+    if not new_password or len(new_password) < 5:
+        raise HTTPException(400, "Password must be at least 5 characters.")
     target.password_hash = hash_password(new_password)
     db.commit()
     log_audit(db, username=user.username, action="UPDATE", entity_type="User", entity_id=str(target.id),

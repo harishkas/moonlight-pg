@@ -316,8 +316,10 @@ export default function App() {
   useEffect(() => {
     if (isClient && !CLIENT_ALLOWED_VIEWS.includes(currentView)) {
       setCurrentView('dashboard')
+    } else if (!isMaster && currentView === 'users') {
+      setCurrentView('dashboard')
     }
-  }, [isClient, currentView])
+  }, [isClient, isMaster, currentView])
 
   // Automatically keep parent branch open when viewing one of its sub-items
   useEffect(() => {
@@ -591,7 +593,7 @@ export default function App() {
             )}
             {isClient && (
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: '#0284c71a', color: '#38bdf8', border: '1px solid #38bdf855', fontWeight: 600, fontSize: '11px', padding: '3px 8px', borderRadius: '6px' }}>
-                🔒 View-Only Mode (Client)
+                🏠 Resident Portal (Client)
               </span>
             )}
 
@@ -665,7 +667,7 @@ export default function App() {
               </div>
               <div className="user-name">
                 <strong>{user.username}</strong>
-                <small>{isMaster ? 'Master Control' : isAdmin ? 'Administrator' : 'Client (View-Only)'}</small>
+                <small>{isMaster ? 'Master Control' : isAdmin ? 'Administrator' : 'Resident Portal'}</small>
               </div>
               <button className="icon-button" title="Sign out" onClick={signOut}>
                 <LogOut size={18} />
@@ -688,15 +690,15 @@ export default function App() {
               isClient={isClient}
               onRefresh={refreshDashboard}
               onNavigate={(viewId) => setCurrentView(viewId)}
-              onAddTenant={!isClient ? () => {
+              onAddTenant={isMaster ? () => {
                 setEditingTenant(null)
                 setTenantModalOpen(true)
               } : undefined}
-              onAddRoom={!isClient ? () => {
+              onAddRoom={isMaster ? () => {
                 setEditingRoom(null)
                 setRoomModalOpen(true)
               } : undefined}
-              onAllocate={!isClient ? () => {
+              onAllocate={isMaster ? () => {
                 setAllocateTenant(null)
                 setAllocateRoomId(null)
                 setAllocateModalOpen(true)
@@ -724,7 +726,7 @@ export default function App() {
                 tenantId={detailTenantId}
                 isClient={isClient}
                 onBack={() => setDetailTenantId(null)}
-                onEditTenant={!isClient ? t => {
+                onEditTenant={isMaster ? t => {
                   setEditingTenant(t)
                   setTenantModalOpen(true)
                 } : undefined}
@@ -837,12 +839,12 @@ export default function App() {
 
           {currentView === 'allocations' && (
             <AllocationsView
-              onNewAllocation={!isClient ? () => {
+              onNewAllocation={isMaster ? () => {
                 setAllocateTenant(null)
                 setAllocateRoomId(null)
                 setAllocateModalOpen(true)
               } : undefined}
-              onVacate={!isClient ? (allocationId, tenantName, bedNumber, roomNumber) => {
+              onVacate={isMaster ? (allocationId, tenantName, bedNumber, roomNumber) => {
                 setVacateModalData({ allocationId, tenantName, bedNumber, roomNumber })
               } : undefined}
             />
@@ -890,7 +892,7 @@ export default function App() {
           {currentView === 'import-export' && <DataImportExportView isClient={isClient} />}
           {currentView === 'system-health' && <SystemHealthView />}
 
-          {currentView === 'users' && <UserManagementView />}
+          {currentView === 'users' && isMaster && <UserManagementView />}
 
           {currentView === 'queries' && (
             <ClientQueriesView user={user} onToast={msg => setNotice(msg)} />
@@ -1020,6 +1022,7 @@ export default function App() {
       {detailRoom && (
         <RoomDetailModal
           room={detailRoom}
+          isMaster={isMaster}
           isClient={isClient}
           onClose={() => setDetailRoom(null)}
           onRefresh={async () => {

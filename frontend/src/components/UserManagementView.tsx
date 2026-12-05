@@ -323,7 +323,7 @@ export default function UserManagementView() {
 
             <form onSubmit={handlePasswordSubmit} className="modal-form">
               <div>
-                <label>New Password (min 6 characters)</label>
+                <label>New Password (min 5 characters)</label>
                 <input
                   type="password"
                   required
@@ -339,7 +339,7 @@ export default function UserManagementView() {
                 </button>
                 <button
                   type="submit"
-                  disabled={updatingPassword || newPassword.length < 6}
+                  disabled={updatingPassword || newPassword.length < 5}
                   className="btn-primary"
                 >
                   {updatingPassword ? 'Updating…' : 'Update Password'}
@@ -380,7 +380,7 @@ export default function UserManagementView() {
               </div>
 
               <div>
-                <label>Initial Password (min 6 characters)</label>
+                <label>Initial Password (min 5 characters)</label>
                 <input
                   type="password"
                   required
@@ -409,7 +409,7 @@ export default function UserManagementView() {
                 </button>
                 <button
                   type="submit"
-                  disabled={creatingUser || !newUsername || createPassword.length < 6}
+                  disabled={creatingUser || !newUsername || createPassword.length < 5}
                   className="btn-primary"
                 >
                   {creatingUser ? 'Creating…' : 'Create Account'}

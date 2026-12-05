@@ -4,13 +4,14 @@ import { Room } from '../types'
 
 interface Props {
   room: Room
+  isMaster?: boolean
   isClient?: boolean
   onClose: () => void
   onRefresh: () => void
   onVacate: (allocationId: number, tenantName: string, bedNumber: string, roomNumber: string) => void
 }
 
-export default function RoomDetailModal({ room, isClient = false, onClose, onRefresh, onVacate }: Props) {
+export default function RoomDetailModal({ room, isMaster = false, isClient = false, onClose, onRefresh, onVacate }: Props) {
   const [addingBed, setAddingBed] = useState(false)
   const [newBedNumber, setNewBedNumber] = useState(`Bed ${room.beds.length + 1}`)
   const [newBedRent, setNewBedRent] = useState(room.monthly_rent)
@@ -128,7 +129,7 @@ export default function RoomDetailModal({ room, isClient = false, onClose, onRef
 
         <div className="flex-between align-center margin-top-16 margin-bottom-12">
           <h4>Configured Beds in Room</h4>
-          {!isClient && !addingBed && (
+          {isMaster && !addingBed && (
             <button className="btn-secondary btn-sm" onClick={() => setAddingBed(true)}>
               <Plus size={14} /> Add Bed
             </button>
@@ -184,7 +185,7 @@ export default function RoomDetailModal({ room, isClient = false, onClose, onRef
                   </div>
                   <div className="flex-between align-center margin-top-8">
                     <small className="muted-text">Since: {bed.occupant.allocation_date}</small>
-                    {!isClient && (
+                    {isMaster && (
                       <button
                         className="btn-danger-outline btn-xs"
                         onClick={() => onVacate(bed.occupant!.allocation_id, bed.occupant!.full_name, bed.bed_number, room.room_number)}
@@ -201,7 +202,7 @@ export default function RoomDetailModal({ room, isClient = false, onClose, onRef
                       <span className="text-success flex-row gap-4 align-center">
                         <CheckCircle size={14} /> Ready for allocation
                       </span>
-                      {!isClient && (
+                      {isMaster && (
                         <button
                           className="btn-secondary btn-xs"
                           onClick={() => toggleBedStatus(bed.id, bed.status)}
@@ -221,7 +222,7 @@ export default function RoomDetailModal({ room, isClient = false, onClose, onRef
                       <span className="text-warning flex-row gap-4 align-center">
                         <Wrench size={14} /> In Maintenance
                       </span>
-                      {!isClient && (
+                      {isMaster && (
                         <button
                           className="btn-secondary btn-xs"
                           onClick={() => toggleBedStatus(bed.id, bed.status)}
