@@ -280,8 +280,9 @@ export default function NotificationCenterModal({ isOpen, onClose, onNavigateTo,
                 <option value="Rent Reminder">Rent Reminder</option>
                 <option value="Overdue Payment">Overdue Payment</option>
                 <option value="Agreement Expiry">Agreement Expiry</option>
-                <option value="Backup Status">Backup Status</option>
-                <option value="System Alerts">System Alerts</option>
+                <option value="Complaint">Complaint / Query</option>
+                {!isClient && <option value="Backup Status">Backup Status</option>}
+                {!isClient && <option value="System Alerts">System Alerts</option>}
               </select>
               <select
                 value={filterPriority}

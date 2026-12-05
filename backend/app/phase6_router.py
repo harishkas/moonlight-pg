@@ -112,6 +112,15 @@ def serialize_task(t: PgTask, db: Session) -> dict:
 # 1. NOTIFICATIONS
 # =========================================================================
 
+def _exclude_internal_notifications(stmt, user: User):
+    """Hide internal backup and system alerts from non-staff (client) accounts."""
+    if user.role.lower() == "client":
+        stmt = stmt.where(
+            Notification.category.notin_(["Backup Status", "System Alerts"]),
+            or_(Notification.related_type.is_(None), Notification.related_type != "backup"),
+        )
+    return stmt
+
 @router.get("/api/notifications", response_model=List[NotificationOut])
 def list_notifications(
     category: Optional[str] = Query(None),
@@ -125,6 +134,7 @@ def list_notifications(
     db: Session = Depends(get_db)
 ):
     query = select(Notification).where(Notification.is_dismissed == is_dismissed)
+    query = _exclude_internal_notifications(query, user)
     if category and category.lower() != "all":
         query = query.where(Notification.category.ilike(category))
     if priority and priority.lower() != "all":
@@ -144,12 +154,12 @@ def get_unread_notification_count(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    count = db.scalar(
-        select(func.count(Notification.id)).where(
-            Notification.is_read == False,
-            Notification.is_dismissed == False
-        )
-    ) or 0
+    stmt = select(func.count(Notification.id)).where(
+        Notification.is_read == False,
+        Notification.is_dismissed == False
+    )
+    stmt = _exclude_internal_notifications(stmt, user)
+    count = db.scalar(stmt) or 0
     return {"count": count}
 
 @router.put("/api/notifications/{notification_id}/read", response_model=NotificationOut)
